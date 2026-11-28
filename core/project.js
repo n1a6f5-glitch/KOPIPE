@@ -1,6 +1,6 @@
 // core/project.js – project model on top of a store (core/db.js): import scripts, edit translations, batch export/apply, repack.
 import { uid } from './db.js';
-import { importScript, exportScript } from './engines/index.js';
+import { runImportScript as importScript, runExportScript as exportScript } from './engine-bridge.js';
 import { LINE_RE, parseBatchUnified, formatBatchLine, formatFileHeader, padGlobalId, detectEntryKind, isNarrationSpeaker, isChoiceSpeaker } from './batch.js';
 export { isNarrationSpeaker, isChoiceSpeaker };
 import { sortGls, applyGls } from './util.js';
@@ -201,9 +201,10 @@ export async function createProject(store, name, settings = {}) {
 
 export const listProjects = async store => (await store.all('projects')).sort((a, b) => b.updatedAt - a.updatedAt);
 
-export async function deleteProject(store, pid) {
+export async function deleteProject(store, pid, opts = {}) {
   invalidateCache(store, pid);
-  await store.deleteWhere('entries', 'pid', pid);
+  const delOpts = opts && opts.onProgress ? { onProgress: opts.onProgress } : undefined;
+  await store.deleteWhere('entries', 'pid', pid, delOpts);
   await store.deleteWhere('files', 'pid', pid);
   try { await store.deleteWhere('blobs', 'pid', pid); } catch (e) { /* ignore if old store */ }
   try { await store.delete('handles', pid); } catch (e) { /* ignore */ }
@@ -433,14 +434,19 @@ export async function updateFileSource(store, fid, bytes, opts = {}) {
   return { file: f, count: newEntries.length, kept, skipped: ex.skipped || [], log: logJson };
 }
 
-export async function removeAllFiles(store, pid) {
+export async function removeAllFiles(store, pid, opts = {}) {
   const p = await ensureMigrated(store, pid);
-  await store.deleteWhere("entries", "pid", pid);
-  const files = await store.where("files", "pid", pid);
-  for (const f of files) {
-    try { await store.delete("blobs", f.id); } catch (e) { /* ignore */ }
+  const delOpts = opts && opts.onProgress ? { onProgress: opts.onProgress } : undefined;
+  await store.deleteWhere('entries', 'pid', pid, delOpts);
+  try {
+    await store.deleteWhere('blobs', 'pid', pid);
+  } catch (e) {
+    const files = await store.where('files', 'pid', pid);
+    for (const f of files) {
+      try { await store.delete('blobs', f.id); } catch (e2) { /* ignore */ }
+    }
   }
-  await store.deleteWhere("files", "pid", pid);
+  await store.deleteWhere('files', 'pid', pid);
   const c = getCache(store, pid);
   c.files = [];
   if (p) {
@@ -452,11 +458,12 @@ export async function removeAllFiles(store, pid) {
   }
 }
 
-export async function removeFile(store, fid) {
+export async function removeFile(store, fid, opts = {}) {
   const f = await store.get('files', fid);
   if (!f) return;
   const p = await ensureMigrated(store, f.pid);
-  await store.deleteWhere('entries', 'fid', fid);
+  const delOpts = opts && opts.onProgress ? { onProgress: opts.onProgress } : undefined;
+  await store.deleteWhere('entries', 'fid', fid, delOpts);
   try { await store.delete('blobs', fid); } catch (e) { /* ignore */ }
   await store.delete('files', fid);
   const c = getCache(store, f.pid);
@@ -493,7 +500,7 @@ export function resolveScopeFids(files, { fid, folder, fids } = {}) {
   return null;
 }
 
-export async function listEntries(store, pid, { fid, folder, fids, status, q } = {}) {
+export async function listEntries(store, pid, { fid, folder, fids, status, q, onlyChoices = false } = {}) {
   let rfids = fids;
   if (!rfids && folder) {
     const files = await listFiles(store, pid);
@@ -512,6 +519,7 @@ export async function listEntries(store, pid, { fid, folder, fids, status, q } =
   }
   es.sort((a, b) => a.gid - b.gid);
   if (status) es = es.filter(e => e.status === status);
+  if (onlyChoices) es = es.filter(e => e.kind === 'C' || (e.name || '').toLowerCase() === 'choice');
   if (q) {
     const n = q.trim().toLowerCase();
     if (n) {

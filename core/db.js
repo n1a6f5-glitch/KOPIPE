@@ -1,6 +1,7 @@
 // core/db.js – storage adapters with one async API: IndexedDB (browser) and in-memory (tests / fallback).
 // Tables: projects(id) · files(id, pid) · blobs(id, pid) · entries(id, pid, fid) · handles(id).
 const DB_VERSION = 2;
+const DELETE_CHUNK = 2000;
 const TABLES = {
   projects: [],
   files: ['pid'],
@@ -57,7 +58,14 @@ export function createMemoryStore() {
     async delete(table, id) { t[table].delete(id); },
     async all(table) { return [...t[table].values()].map(clone); },
     async where(table, field, value) { return [...t[table].values()].filter(r => r[field] === value).map(clone); },
-    async deleteWhere(table, field, value) { for (const [k, r] of [...t[table]]) if (r[field] === value) t[table].delete(k); },
+    async deleteWhere(table, field, value, opts = {}) {
+      const keys = [];
+      for (const [k, r] of t[table]) if (r[field] === value) keys.push(k);
+      const total = keys.length;
+      for (let i = 0; i < total; i++) t[table].delete(keys[i]);
+      if (opts && typeof opts.onProgress === 'function') opts.onProgress({ deleted: total, total });
+      return total;
+    },
     async queryEntries(pid, opts = {}) {
       const { fid, fids, status, q, onlyChoices = false, gidFrom = 0, offset = 0, limit = 0, knownTotal } = opts;
       const fidSet = fids && fids.length ? new Set(fids) : null;
@@ -111,11 +119,36 @@ export function createIdbStore(name = 'kopipe') {
     delete: (tb, id) => run([tb], 'readwrite', tx => rq(tx.objectStore(tb).delete(id))),
     all: tb => run([tb], 'readonly', tx => rq(tx.objectStore(tb).getAll())),
     where: (tb, f, v) => run([tb], 'readonly', tx => rq(tx.objectStore(tb).index(f).getAll(v))),
-    deleteWhere: (tb, f, v) => run([tb], 'readwrite', tx => new Promise((res, rej) => {
-      const c = tx.objectStore(tb).index(f).openKeyCursor(IDBKeyRange.only(v)); const os = tx.objectStore(tb);
-      c.onsuccess = () => { const cur = c.result; if (cur) { os.delete(cur.primaryKey); cur.continue(); } else res(); };
-      c.onerror = () => rej(c.error);
-    })),
+    deleteWhere: async (tb, f, v, opts = {}) => {
+      const onProgress = opts && typeof opts.onProgress === 'function' ? opts.onProgress : null;
+      const chunkSize = (opts && opts.chunkSize > 0) ? opts.chunkSize : DELETE_CHUNK;
+      const keys = await run([tb], 'readonly', tx => rq(tx.objectStore(tb).index(f).getAllKeys(IDBKeyRange.only(v))));
+      const total = keys ? keys.length : 0;
+      if (!total) {
+        if (onProgress) onProgress({ deleted: 0, total: 0 });
+        return 0;
+      }
+      if (total <= chunkSize) {
+        await run([tb], 'readwrite', tx => {
+          const os = tx.objectStore(tb);
+          for (let i = 0; i < total; i++) os.delete(keys[i]);
+        });
+        if (onProgress) onProgress({ deleted: total, total });
+        return total;
+      }
+      let deleted = 0;
+      for (let i = 0; i < total; i += chunkSize) {
+        const slice = keys.slice(i, i + chunkSize);
+        await run([tb], 'readwrite', tx => {
+          const os = tx.objectStore(tb);
+          for (let j = 0; j < slice.length; j++) os.delete(slice[j]);
+        });
+        deleted += slice.length;
+        if (onProgress) onProgress({ deleted, total });
+        if (deleted < total) await new Promise(r => setTimeout(r, 0));
+      }
+      return total;
+    },
     queryEntries: (pid, opts = {}) => run(['entries'], 'readonly', tx => new Promise((res, rej) => {
       const { fid, fids, status, q, onlyChoices = false, gidFrom = 0, offset = 0, limit = 0, knownTotal } = opts;
       const fidSet = fids && fids.length ? new Set(fids) : null;
