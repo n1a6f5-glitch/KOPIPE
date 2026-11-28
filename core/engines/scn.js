@@ -1632,16 +1632,20 @@ function repackScnImpl(origBuf, tagStore, translations, wrapWidth, nlStr, allowW
     var tl = (store.tl || []).slice();
     var nlUse = store.nlLit || ('\n' + (store.nlIndent || ''));
     var srcForWrap = translatedMasked;
-    if(wrapWidth > 0 && !store.isSelect && tl.length){
-      // Strip old Japanese literal \n tags (<T#>) before re-wrapping so they never collide with new word-wrap breaks
-      srcForWrap = srcForWrap.replace(/<T(\d+)>/g, function(m, n){
-        var i = parseInt(n, 10) - 1;
-        if(i >= 0 && i < tl.length && tl[i] === '\\n') return ' ';
-        return m;
-      }).replace(/  +/g, ' ').trim();
-      for(var tli=0; tli<tl.length; tli++){
-        if(tl[tli] === '\\n') tl[tli] = '[ruby]'; // mark as intentionally stripped like ruby
+    if(wrapWidth > 0 && !store.isSelect){
+      // Strip old Japanese line breaks — both masked <T#> literal \n (shape-d) AND raw literal \n / <BR> / real \n (shape-a) —
+      // before re-wrapping so original JP line breaks never collide with wrapWidth and create short/orphan lines!
+      if(tl.length){
+        srcForWrap = srcForWrap.replace(/<T(\d+)>/g, function(m, n){
+          var i = parseInt(n, 10) - 1;
+          if(i >= 0 && i < tl.length && tl[i] === '\\n') return ' ';
+          return m;
+        });
+        for(var tli=0; tli<tl.length; tli++){
+          if(tl[tli] === '\\n') tl[tli] = '[ruby]';
+        }
       }
+      srcForWrap = srcForWrap.replace(/\\n|<BR>|\r?\n/gi, ' ').replace(/  +/g, ' ').trim();
     }
     var effWrap = wrapWidth || 0;
     if(effWrap > 0 && !store.isSelect){
