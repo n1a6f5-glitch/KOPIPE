@@ -901,7 +901,7 @@ export async function importFolderBatch(store, pid, rawItems, opts = {}) {
     }
     const item = supported[i];
     if (onProgress) onProgress({ index: i + 1, total: supported.length, path: item.path, name: item.name });
-    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 16));
     if (signal && signal.aborted) {
       summary.aborted = true;
       break;

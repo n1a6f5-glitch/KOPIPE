@@ -324,4 +324,17 @@ await t('quoteMode=keep restores 「」 / 『』 when AI outputs ASCII quotes or
   assert.equal(P.convertJpQuotes('「Hello」', 'ascii', '「こんにちは」'), '"Hello"');
 });
 
+await t('listEntriesPage onlyChoices returns only choice entries, never dialogue containing "choice"', async () => {
+  const st = createMemoryStore();
+  const p = await P.createProject(st, 'ch-filter');
+  const ast = 'ast={\r\ntext={\r\n[1]={name={name="宗冬"},ja={{"「しかたない」"}}},\r\n[2]={select={ja={"選択肢A","選択肢B"}}},\r\n},\r\n}\r\n';
+  const { file } = await P.addFile(st, p.id, 'ch.ast', enc(ast), { astLang: 'en' });
+  const all = await P.listEntries(st, p.id, { fid: file.id });
+  await P.setTranslation(st, all[0].id, { tgt: '「I have no other choice.」' });
+  const onlyCh = await P.listEntriesPage(st, p.id, { onlyChoices: true, offset: 0, limit: 50 });
+  assert.equal(onlyCh.total, 2);
+  assert.equal(onlyCh.items.length, 2);
+  assert.equal(onlyCh.items.every(e => e.kind === 'C'), true);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

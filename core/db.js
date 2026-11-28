@@ -178,11 +178,11 @@ export function createIdbStore(name = 'kopipe') {
         const matched = [];
         for (let i = 0; i < raw.length; i++) {
           const val = raw[i];
-          if (matchEntryFilter(val, { fid, fidSet, status, qLow, gidFrom })) {
+          if (matchEntryFilter(val, { fid, fidSet, status, qLow, gidFrom, onlyChoices })) {
             matched.push(val);
           }
         }
-        const total = knownTotal != null && !qLow && !gidFrom ? knownTotal : matched.length;
+        const total = knownTotal != null && !qLow && !gidFrom && !onlyChoices ? knownTotal : matched.length;
         const items = limit > 0 ? matched.slice(offset, offset + limit) : (offset > 0 ? matched.slice(offset) : matched);
         res({ items, total });
       };

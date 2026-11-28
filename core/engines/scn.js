@@ -897,7 +897,9 @@ function diagnoseZeroStrategy(psb, stratId){
   return 'struktur tuple[1..2][0][1] tidak cocok pada ' + foundKeys + ' koleksi';
 }
 
+var SCN_SKIP_WALK_KEYS = { layers:1, motions:1, resources:1, source:1, frames:1, timeline:1, animations:1, textures:1, chunks:1, sounds:1 };
 function collectPsbTreeFacts(psb){
+  if(psb && psb._facts) return psb._facts;
   var rootKeys = [], scenesCount = 0, scenesWithTexts = 0, scenesWithSelects = 0, samplePaths = [], strRefCounts = new Map();
   if(psb.root && psb.root.kind === 'objects'){
     var rsz = psbObjectsSize(psb.root.obj);
@@ -919,8 +921,10 @@ function collectPsbTreeFacts(psb){
       }
     }
   }
+  var visited = 0, MAX_WALK = 25000;
   (function walk(node, pathStr, depth){
-    if(!node || depth > 14) return;
+    if(!node || depth > 12 || visited >= MAX_WALK) return;
+    visited++;
     if(node.kind === 'string'){
       strRefCounts.set(node.index, (strRefCounts.get(node.index) || 0) + 1);
       if(samplePaths.length < 12 && pathStr) samplePaths.push(pathStr);
@@ -928,18 +932,20 @@ function collectPsbTreeFacts(psb){
     }
     if(node.kind === 'objects'){
       var n = psbObjectsSize(node.obj);
-      for(var i=0;i<n;i++){
-        var k = psbObjName(psb, node.obj, i), v = psbObjValue(psb, node.obj, i);
+      for(var i=0;i<n && visited < MAX_WALK;i++){
+        var k = psbObjName(psb, node.obj, i);
+        if(SCN_SKIP_WALK_KEYS[k]) continue;
+        var v = psbObjValue(psb, node.obj, i);
         walk(v, pathStr ? pathStr + '.' + k : k, depth + 1);
       }
     } else if(node.kind === 'collection'){
       var n2 = psbCollectionSize(node.col);
-      for(var j=0;j<n2;j++){
+      for(var j=0;j<n2 && visited < MAX_WALK;j++){
         walk(psbColValue(psb, node.col, j), j === 0 ? pathStr + '[0]' : '', depth + 1);
       }
     }
   })(psb.root, '', 0);
-  return {
+  var resFacts = {
     rootKind: psb.root ? psb.root.kind : 'null',
     rootKeys: rootKeys,
     stringCount: psb.strings ? psb.strings.entryCount : 0,
@@ -951,6 +957,8 @@ function collectPsbTreeFacts(psb){
     samplePaths: samplePaths,
     strRefCounts: strRefCounts
   };
+  if(psb) psb._facts = resFacts;
+  return resFacts;
 }
 
 function extractFromScn(buf, sg, opts){
