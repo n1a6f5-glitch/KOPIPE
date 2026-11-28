@@ -34,6 +34,9 @@ function psbReadArrayBody(buf, typeByte, ptr){
   var entryLenByte = buf[ptr.pos]; ptr.pos++;
   var entryLength = entryLenByte - 0xC;
   var dataStart = ptr.pos;
+  if(entryLength < 1 || entryLength > 8 || entryCount < 0 || dataStart + entryCount * entryLength > buf.length){
+    return {entryCount:0, entryLength:1, dataStart:dataStart};
+  }
   ptr.pos += entryCount*entryLength;
   return {entryCount:entryCount, entryLength:entryLength, dataStart:dataStart};
 }
@@ -105,25 +108,31 @@ function psbUnpack(buf, ptr){
   ptr.pos--;
   return null;
 }
+var PSB_UTF8_DEC = new TextDecoder('utf-8', {ignoreBOM:true});
 function psbGetString(buf, stringsArr, stringsDataOffset, index){
   var off = psbArrayGet(buf, stringsArr, index);
   var start = stringsDataOffset + off, end = start;
   while(end < buf.length && buf[end] !== 0) end++;
-  return new TextDecoder('utf-8', {ignoreBOM:true}).decode(buf.subarray(start, end));
+  return PSB_UTF8_DEC.decode(buf.subarray(start, end));
 }
 function psbGetName(buf, str1, str2, str3, index){
+  if(index < 0 || index >= str3.entryCount) return '';
   var a = psbArrayGet(buf, str3, index);
+  if(a < 0 || a >= str2.entryCount) return '';
   var b = psbArrayGet(buf, str2, a);
-  var bytes = [];
+  var bytes = [], steps = 0;
   while(true){
+    if(b < 0 || b >= str2.entryCount || ++steps > 512) break;
     var c = psbArrayGet(buf, str2, b);
+    if(c < 0 || c >= str1.entryCount) break;
     var d = psbArrayGet(buf, str1, c);
     var e = (b - d) & 0xFF;
     b = c;
-    bytes.unshift(e);
+    bytes.push(e);
     if(!b) break;
   }
-  return new TextDecoder('utf-8', {ignoreBOM:true}).decode(new Uint8Array(bytes)); // psb.cpp keeps raw bytes; names may be UTF-8
+  bytes.reverse();
+  return PSB_UTF8_DEC.decode(new Uint8Array(bytes)); // psb.cpp keeps raw bytes; names may be UTF-8
 }
 function psbParseHeader(buf){
   return {
@@ -152,8 +161,22 @@ function parsePsb(buf){
   psb.root = psbUnpack(buf, ptr);
   return psb;
 }
-function psbName(psb, index){ return psbGetName(psb.buf, psb.str1, psb.str2, psb.str3, index); }
-function psbStr(psb, index){ return psbGetString(psb.buf, psb.strings, psb.stringsDataOffset, index); }
+function psbName(psb, index){
+  if(!psb._nameCache) psb._nameCache = new Array(psb.str3 ? psb.str3.entryCount : 0);
+  var cached = psb._nameCache[index];
+  if(cached !== undefined) return cached;
+  var nm = psbGetName(psb.buf, psb.str1, psb.str2, psb.str3, index);
+  psb._nameCache[index] = nm;
+  return nm;
+}
+function psbStr(psb, index){
+  if(!psb._strCache) psb._strCache = new Map();
+  var cached = psb._strCache.get(index);
+  if(cached !== undefined) return cached;
+  var s = psbGetString(psb.buf, psb.strings, psb.stringsDataOffset, index);
+  psb._strCache.set(index, s);
+  return s;
+}
 function psbObjName(psb, obj, i){ return psbName(psb, psbArrayGet(psb.buf, obj.names, i)); }
 function psbObjValue(psb, obj, i){
   var off = obj.base + psbArrayGet(psb.buf, obj.offsets, i);
@@ -481,9 +504,10 @@ function scnStrategyB(psb){
       for(var i=0;i<n;i++){
         var key=psbObjName(psb,node.obj,i), val=psbObjValue(psb,node.obj,i);
         if(key==='texts'||key==='text'||key==='lines'){ if(val.kind==='collection') processList(val); }
-        else if(val.kind==='objects'||val.kind==='collection') traverse(val, depth+1);
+        else if(!SCN_SKIP_WALK_KEYS[key] && (val.kind==='objects'||val.kind==='collection')) traverse(val, depth+1);
       }
-      var sels = scnExtractSelectsFromObj(psb, node.obj, undefined, null);
+      var hasSel = psbObjValueByName(psb, node.obj, 'selects') || psbObjValueByName(psb, node.obj, 'selectInfo');
+      var sels = hasSel ? scnExtractSelectsFromObj(psb, node.obj, undefined, null) : [];
       for(var si=0; si<sels.length; si++) entries.push(sels[si]);
     } else if(node.kind==='collection'){
       var n2=psbCollectionSize(node.col);
@@ -532,9 +556,10 @@ function scnStrategyC(psb, opts){
       for(var i=0;i<n;i++){
         var key=psbObjName(psb,node.obj,i), val=psbObjValue(psb,node.obj,i);
         if(key==='texts'||key==='lines'){ if(val.kind==='collection') processList(val); }
-        else if(val.kind==='objects'||val.kind==='collection') traverse(val, depth+1);
+        else if(!SCN_SKIP_WALK_KEYS[key] && (val.kind==='objects'||val.kind==='collection')) traverse(val, depth+1);
       }
-      var sels = scnExtractSelectsFromObj(psb, node.obj, undefined, null);
+      var hasSel = psbObjValueByName(psb, node.obj, 'selects') || psbObjValueByName(psb, node.obj, 'selectInfo');
+      var sels = hasSel ? scnExtractSelectsFromObj(psb, node.obj, undefined, null) : [];
       for(var si=0; si<sels.length; si++) entries.push(sels[si]);
     } else if(node.kind==='collection'){
       var n2=psbCollectionSize(node.col);
@@ -923,8 +948,9 @@ function collectPsbTreeFacts(psb){
   }
   var visited = 0, MAX_WALK = 25000;
   (function walk(node, pathStr, depth){
-    if(!node || depth > 12 || visited >= MAX_WALK) return;
+    if(visited >= MAX_WALK) return;
     visited++;
+    if(!node || depth > 12) return;
     if(node.kind === 'string'){
       strRefCounts.set(node.index, (strRefCounts.get(node.index) || 0) + 1);
       if(samplePaths.length < 12 && pathStr) samplePaths.push(pathStr);
