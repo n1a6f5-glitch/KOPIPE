@@ -2,7 +2,7 @@
 import * as P from '../core/project.js';
 import { exportProject } from '../core/backup.js';
 import { h, lsGet, lsSet, toast, toastError, download, withBusy, createProgressBox } from './dom.js';
-import { ctx, S, applyTheme, applyBgConfig, refreshHeader, openProject } from './state.js';
+import { ctx, S, applyUiMode, applyTheme, applyBgConfig, refreshHeader, openProject } from './state.js';
 import { confirmModal } from './modal.js';
 
 async function storageInfo(p) {
@@ -56,6 +56,22 @@ export async function renderSettings(v) {
   wrap.onchange = () => save();
   bs.onchange = () => save();
   wrapCustom.onchange = () => save();
+
+  const uiModeGroup = h('div', { class: 'opt-group' });
+  const paintUiModes = () => {
+    uiModeGroup.replaceChildren(
+      ...[
+        ['workstation', 'Workstation (Efficiency)'],
+        ['vn-classic', 'VN Classic (Backup Theme)']
+      ].map(([k, lbl]) =>
+        h('button', {
+          class: 'chip' + (S.uiMode === k ? ' on' : ''),
+          onclick: () => { applyUiMode(k); paintUiModes(); toast(`UI Layout: ${lbl}`); }
+        }, lbl)
+      )
+    );
+  };
+  paintUiModes();
 
   const themeGroup = h('div', { class: 'opt-group' });
   const paintThemes = () => {
@@ -119,11 +135,15 @@ export async function renderSettings(v) {
     h('div', { class: 'panel-card' },
       h('div', { class: 'panel-head' }, h('b', {}, 'SYSTEM // ENVIRONMENT & REPACK CONFIG')),
       h('div', { class: 'cfg-row' },
-        h('div', {}, h('div', { class: 'cfg-lbl' }, 'Interface Theme'), h('div', { class: 'cfg-sub' }, 'Visual Novel system color scheme')),
+        h('div', {}, h('div', { class: 'cfg-lbl' }, 'UI Layout Mode'), h('div', { class: 'cfg-sub' }, 'Switch between fast flat Workstation UI and preserved VN Classic theme')),
+        uiModeGroup
+      ),
+      h('div', { class: 'cfg-row' },
+        h('div', {}, h('div', { class: 'cfg-lbl' }, 'Interface Theme'), h('div', { class: 'cfg-sub' }, 'Color accent scheme')),
         themeGroup
       ),
       (() => {
-        let bgMode = lsGet('kopipe.bgMode') || 'default';
+        let bgMode = lsGet('vien.bgMode') || 'default';
         const bgGroup = h('div', { class: 'opt-group' });
         const bgInp = h('input', {
           type: 'file',
@@ -135,11 +155,11 @@ export async function renderSettings(v) {
             const reader = new FileReader();
             reader.onload = () => {
               const dataUrl = String(reader.result || '');
-              if (!lsSet('kopipe.bgCustom', dataUrl)) {
+              if (!lsSet('vien.bgCustom', dataUrl)) {
                 toastError('Wallpaper image is too large for browser storage — please use a smaller image (< 3 MB)');
                 return;
               }
-              lsSet('kopipe.bgMode', 'custom');
+              lsSet('vien.bgMode', 'custom');
               bgMode = 'custom';
               applyBgConfig();
               paintBg();
@@ -148,27 +168,27 @@ export async function renderSettings(v) {
             reader.readAsDataURL(f);
           }
         });
-        let stageH = lsGet('kopipe.stageH') || '280px';
-        let bgPos = lsGet('kopipe.bgPos') || '22%';
+        let stageH = lsGet('vien.stageH') || '280px';
+        let bgPos = lsGet('vien.bgPos') || '22%';
         const dimSlider = h('input', {
           type: 'range', min: '0.20', max: '0.92', step: '0.03',
-          value: lsGet('kopipe.bgDim') || '0.72',
+          value: lsGet('vien.bgDim') || '0.72',
           title: 'Wallpaper Dim / Darkness',
           style: 'width:105px;padding:0',
-          oninput: () => { lsSet('kopipe.bgDim', dimSlider.value); applyBgConfig(); }
+          oninput: () => { lsSet('vien.bgDim', dimSlider.value); applyBgConfig(); }
         });
         const blurSlider = h('input', {
           type: 'range', min: '0', max: '14', step: '1',
-          value: parseInt(lsGet('kopipe.bgBlur') || '0', 10),
+          value: parseInt(lsGet('vien.bgBlur') || '0', 10),
           title: 'Wallpaper Blur',
           style: 'width:90px;padding:0',
-          oninput: () => { lsSet('kopipe.bgBlur', blurSlider.value + 'px'); applyBgConfig(); }
+          oninput: () => { lsSet('vien.bgBlur', blurSlider.value + 'px'); applyBgConfig(); }
         });
         const paintBg = () => {
           bgGroup.replaceChildren(
-            h('button', { class: 'chip' + (bgMode === 'default' ? ' on' : ''), onclick: () => { bgMode = 'default'; lsSet('kopipe.bgMode', 'default'); applyBgConfig(); paintBg(); toast('Default anime wallpaper applied'); } }, 'Default Anime Scene'),
+            h('button', { class: 'chip' + (bgMode === 'default' ? ' on' : ''), onclick: () => { bgMode = 'default'; lsSet('vien.bgMode', 'default'); applyBgConfig(); paintBg(); toast('Default anime wallpaper applied'); } }, 'Default Anime Scene'),
             h('button', { class: 'chip' + (bgMode === 'custom' ? ' on' : ''), onclick: () => bgInp.click() }, 'Upload Custom Wallpaper / CG...'),
-            h('button', { class: 'chip' + (bgMode === 'none' ? ' on' : ''), onclick: () => { bgMode = 'none'; lsSet('kopipe.bgMode', 'none'); applyBgConfig(); paintBg(); toast('Wallpaper disabled'); } }, 'Solid Background (Off)'),
+            h('button', { class: 'chip' + (bgMode === 'none' ? ' on' : ''), onclick: () => { bgMode = 'none'; lsSet('vien.bgMode', 'none'); applyBgConfig(); paintBg(); toast('Wallpaper disabled'); } }, 'Solid Background (Off)'),
             bgInp
           );
         };
@@ -177,7 +197,7 @@ export async function renderSettings(v) {
         const paintH = () => {
           hGroup.replaceChildren(
             ...[['190px', 'Compact (190px)'], ['280px', 'Normal (280px)'], ['380px', 'Theater (380px)']].map(([val, lbl]) =>
-              h('button', { class: 'chip' + (stageH === val ? ' on' : ''), onclick: () => { stageH = val; lsSet('kopipe.stageH', val); applyBgConfig(); paintH(); } }, lbl)
+              h('button', { class: 'chip' + (stageH === val ? ' on' : ''), onclick: () => { stageH = val; lsSet('vien.stageH', val); applyBgConfig(); paintH(); } }, lbl)
             )
           );
         };
@@ -186,7 +206,7 @@ export async function renderSettings(v) {
         const paintPos = () => {
           posGroup.replaceChildren(
             ...[['12%', 'Top Focus'], ['28%', 'Center Focus'], ['55%', 'Bottom Focus']].map(([val, lbl]) =>
-              h('button', { class: 'chip' + (bgPos === val ? ' on' : ''), onclick: () => { bgPos = val; lsSet('kopipe.bgPos', val); applyBgConfig(); paintPos(); } }, lbl)
+              h('button', { class: 'chip' + (bgPos === val ? ' on' : ''), onclick: () => { bgPos = val; lsSet('vien.bgPos', val); applyBgConfig(); paintPos(); } }, lbl)
             )
           );
         };
@@ -242,7 +262,7 @@ export async function renderSettings(v) {
       h('p', { class: 'dim', style: 'margin-top:0' }, 'All project data is stored locally in this browser. Export backups regularly.'),
       (() => {
         const cfgProg = h('div');
-        const backupBtn = h('button', {}, 'Backup Project (.kopipe.gz)');
+        const backupBtn = h('button', {}, 'Backup Project (.vien.gz)');
         const updBtn = h('button', {}, 'Check for Updates');
         const reloadBtn = h('button', {
           title: 'Clear cached app shell files and reload directly from server (your projects and translations in IndexedDB are untouched)'
@@ -252,7 +272,7 @@ export async function renderSettings(v) {
         backupBtn.onclick = () => withBusy(backupBtn, 'Backing up...', async () => {
           try {
             const b = await exportProject(ctx.store, ctx.proj.id);
-            download((ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'kopipe') + '_' + new Date().toISOString().slice(0, 10) + '.kopipe.gz', b, 'application/gzip');
+            download((ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'vien_tool') + '_' + new Date().toISOString().slice(0, 10) + '.vien.gz', b, 'application/gzip');
             ctx.proj.settings.lastBackup = Date.now();
             await ctx.store.put('projects', ctx.proj);
             toast('Backup downloaded');
@@ -283,7 +303,7 @@ export async function renderSettings(v) {
               ctx.swReg.waiting.postMessage('SKIP_WAITING');
               setTimeout(() => location.reload(), 400);
             } else {
-              toast(`Already on the latest version (KOPIPE v${P.APP_VERSION || '1.4.0'})`);
+              toast(`Already on the latest version (VIEN TOOL v${P.APP_VERSION || '2.0.0'})`);
             }
           } catch (e) { toastError('Update check failed: ' + e.message); }
         });

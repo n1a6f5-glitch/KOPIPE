@@ -11,7 +11,7 @@ console.log('  ok  SW shell covers', seen.size, 'modules');
 
 const { chromium } = createRequire(import.meta.url)(fs.existsSync('/opt/npm-tools/node_modules/playwright') ? '/opt/npm-tools/node_modules/playwright' : 'playwright');
 const BASE = '/some-repo/';
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); if (!u.startsWith(BASE)) { r.writeHead(404); r.end(); return; } let p = path.join(root, u.slice(BASE.length)); if (p.endsWith(path.sep) || u === BASE) p = path.join(p, 'index.html'); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); r.end(d); } }); }).listen(0);
 const b = await chromium.launch(), ctx = await b.newContext(), pg = await ctx.newPage(), errs = [];
 pg.on('pageerror', e => errs.push(String(e)));

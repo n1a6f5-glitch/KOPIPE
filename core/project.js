@@ -8,7 +8,7 @@ import { analyzeTagSafety, stripTagsForAi, fixTags, validate, glossaryRules, CRI
 import { matchVndb, buildGls } from './vndb.js';
 import { createLog, summarizeLog, formatLog } from './log.js';
 
-export const APP_VERSION = '1.2.7';
+export const APP_VERSION = '2.0.0';
 export const SCHEMA_VERSION = 2;
 export const STATUS = ['todo', 'draft', 'done', 'flag'];
 export const SCRIPT_EXTS = ['.ks', '.txt', '.ast', '.scn', '.json'];
@@ -990,9 +990,9 @@ export async function importFolderBatch(store, pid, rawItems, opts = {}) {
   return summary;
 }
 
-export function formatFolderSummary(summary, projName = 'KOPIPE') {
+export function formatFolderSummary(summary, projName = 'VIEN TOOL') {
   const lines = [
-    `=== KOPIPE v1.0.0 — Folder ${summary.dryRun ? 'Dry-Run' : 'Import'} Summary ===`,
+    `=== VIEN TOOL v2.0.0 — Folder ${summary.dryRun ? 'Dry-Run' : 'Import'} Summary ===`,
     `Project              : ${projName}`,
     `Timestamp            : ${new Date().toISOString()}`,
     `Supported files      : ${summary.totalSupported} (of ${summary.totalCandidates} files in folder)`,

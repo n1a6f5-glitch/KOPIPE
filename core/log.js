@@ -151,7 +151,7 @@ export function formatLog(log, extraMeta = {}) {
   const dropped = (log && log.dropped) || 0;
   const ua = m.ua || (globalThis.navigator && globalThis.navigator.userAgent) || 'Node.js';
   const lines = [
-    '=== KOPIPE v1.0.0 — Log Proses Berkas ===',
+    '=== VIEN TOOL v2.0.0 — Log Proses Berkas ===',
     `waktu      : ${m.time || new Date().toISOString()}`,
     `ua         : ${ua}`,
     `berkas     : ${m.path || m.name || '-'}`,

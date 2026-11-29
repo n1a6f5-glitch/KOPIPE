@@ -46,12 +46,21 @@ export function card(e) {
   const isChoice = e.kind === 'C' || (P.isChoiceSpeaker && P.isChoiceSpeaker(e.name));
   const isDialog = !isChoice && isEntryDialogue(e);
   const st = h('span', { class: 'st' }, STAT_LABEL[e.status] || e.status);
+  const charBadge = h('span', { class: 'char-badge', title: 'Longest line character count (vs Wrap Width)' }, '');
+  const updateCharBadge = (val) => {
+    const clean = P.stripAllTagsForAi(val || '').split('<BR>').join('\n');
+    const maxLen = clean ? clean.split('\n').reduce((m, l) => Math.max(m, l.length), 0) : 0;
+    const ww = (ctx.proj && ctx.proj.settings && ctx.proj.settings.wrapWidth) || 0;
+    charBadge.textContent = ww ? `${maxLen}/${ww}c` : `${maxLen}c`;
+    charBadge.className = 'char-badge' + (ww && maxLen > ww ? ' over' : (ww && maxLen >= ww - 4 ? ' near' : ''));
+  };
   const note = h('div', { class: 'note' }, e.note || '');
   const ta = h('textarea', {
     placeholder: isChoice ? 'Choice button translation...' : (isDialog ? 'Dialogue translation...' : 'Narration translation...'),
     rows: Math.max(2, Math.min(6, Math.ceil(e.src.length / 48)))
   });
   ta.value = S.hideTagsInEdit && hasTags ? P.stripAllTagsForAi(e.tgt) : e.tgt;
+  updateCharBadge(ta.value);
   const nm = (e.name && e.name !== 'Narasi' && !isChoice) ? h('input', { class: 'nm', placeholder: 'Speaker: ' + e.name, value: e.tgtName }) : null;
   const doneBtn = h('button', { class: 'sm' }, '');
   const el = h('div', { class: 'card s-' + e.status, 'data-gid': e.gid });
@@ -82,6 +91,7 @@ export function card(e) {
   };
   ta.addEventListener('focus', () => { if (ctx.updatePreviewFn) ctx.updatePreviewFn(cur, ta.value, nm ? nm.value : ''); });
   ta.addEventListener('input', () => {
+    updateCharBadge(ta.value);
     if (ctx.updatePreviewFn) ctx.updatePreviewFn(cur, ta.value, nm ? nm.value : '');
     clearTimeout(timer);
     timer = setTimeout(save, 600);
@@ -101,6 +111,13 @@ export function card(e) {
       await save({ status: ta.value.trim() ? 'done' : undefined, autoFix: true });
       const nx = el.nextElementSibling;
       if (nx && nx.querySelector('textarea')) { nx.querySelector('textarea').focus(); nx.scrollIntoView({ block: 'center' }); }
+    } else if (ev.altKey && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+      ev.preventDefault();
+      const sib = ev.key === 'ArrowDown' ? el.nextElementSibling : el.previousElementSibling;
+      if (sib && sib.classList && sib.classList.contains('card') && sib.querySelector('textarea')) {
+        sib.querySelector('textarea').focus();
+        sib.scrollIntoView({ block: 'center' });
+      }
     }
   });
   const src = h('div', { class: 'src' }, srcNodes(e.src, S.hideTagsInEdit));
@@ -160,13 +177,13 @@ export function card(e) {
       spkEl,
       h('span', { style: 'color:var(--ink)' }, `#${String(e.gid).padStart(6, '0')}`),
       h('span', { class: 'badge ' + kClass }, kLabel),
+      charBadge,
       st,
       fixTagBtn,
       h('button', { class: 'sm', onclick: async () => { toast((await copyText(P.stripAllTagsForAi(e.src))) ? 'Copied JP text' : 'Copy failed'); } }, 'Copy JP'),
       doneBtn
     ),
-    src,
-    ta,
+    h('div', { class: 'card-grid' }, src, ta),
     note
   ].filter(Boolean));
   paint(e);
@@ -232,7 +249,7 @@ export async function renderEdit(v) {
     checked: S.showVnPreview,
     onchange: () => {
       S.showVnPreview = prevChk.checked;
-      lsSet('kopipe.preview', S.showVnPreview ? '1' : '0');
+      lsSet('vien.preview', S.showVnPreview ? '1' : '0');
       previewWrap.hidden = !S.showVnPreview;
     }
   });

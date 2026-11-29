@@ -83,7 +83,7 @@ export function createMemoryStore() {
   };
 }
 
-export function createIdbStore(name = 'kopipe') {
+export function createIdbStore(name = 'vien-tool') {
   let dbp = null;
   const open = () => dbp || (dbp = new Promise((res, rej) => {
     const rq = indexedDB.open(name, DB_VERSION);

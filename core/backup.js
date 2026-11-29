@@ -2,8 +2,8 @@
 import { uid } from './db.js';
 import { getFileBlob, recount, normPath } from './project.js';
 
-const FORMAT = 'kopipe-backup';
-const LEGACY_FORMAT = 'kopipe-legacy-backup';
+const FORMAT = 'vien-tool-backup';
+const LEGACY_FORMATS = new Set(['kopipe-backup', 'kopipe-legacy-backup']);
 const b64enc = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const b64dec = str => { const s = atob(str), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 const pipe = async (b, st) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(st)).arrayBuffer());
@@ -27,8 +27,8 @@ export async function importProject(store, bytes) {
     if (typeof DecompressionStream === 'undefined') throw new Error('Browser does not support DecompressionStream');
     bytes = await pipe(bytes, new DecompressionStream('gzip'));
   }
-  let d; try { d = JSON.parse(new TextDecoder('utf-8').decode(bytes)); } catch (e) { throw new Error('Bukan file backup KOPIPE yang valid'); }
-  if (!d || (d.format !== FORMAT && d.format !== LEGACY_FORMAT) || !d.project) throw new Error('Bukan file backup KOPIPE yang valid');
+  let d; try { d = JSON.parse(new TextDecoder('utf-8').decode(bytes)); } catch (e) { throw new Error('Bukan file backup VIEN TOOL yang valid'); }
+  if (!d || (d.format !== FORMAT && !LEGACY_FORMATS.has(d.format)) || !d.project) throw new Error('Bukan file backup VIEN TOOL yang valid');
   const pid = uid(), fmap = new Map();
   const proj = { ...d.project, id: pid, name: d.project.name + (await store.get('projects', d.project.id) ? ' (pulih)' : ''), updatedAt: Date.now() };
   delete proj.lastUndo;

@@ -15,6 +15,7 @@ export const QC_TYPE_LABEL = {
 };
 
 export const TABS = [
+  ['extract', '00 UNPACKER'],
   ['edit', '01 BACKLOG'],
   ['batch', '02 BATCH'],
   ['qc', '03 QC'],
@@ -30,7 +31,8 @@ export const ctx = {
   qcAbort: null,
   swReg: null,
   updatePreviewFn: null,
-  onEntryMutatedFn: null
+  onEntryMutatedFn: null,
+  ext: null
 };
 
 export const S = {
@@ -42,8 +44,9 @@ export const S = {
   fileFilter: '', vntpFilter: false, scnLang: 0, astLang: 'ja', onlyTranslatedZip: false,
   writeSubfolder: true, showFormatsPop: false,
   frFind: '', frReplace: '', frTarget: 'all', frPreserve: true, frCase: false, frExact: false, frRegex: false, frTransOnly: false,
-  showVnPreview: lsGet('kopipe.preview') === '1',
-  theme: lsGet('kopipe.theme') || 'obsidian',
+  showVnPreview: lsGet('vien.preview') === '1',
+  theme: lsGet('vien.theme') || 'obsidian',
+  uiMode: lsGet('vien.uiMode') || 'workstation',
   collapsedDirs: new Set(), _dirsInit: false, lastSummary: null
 };
 
@@ -53,19 +56,30 @@ export function isEntryDialogue(entry) {
   return entry.kind === 'dialog' || entry.kind === 'D';
 }
 
+export function applyUiMode(mode) {
+  S.uiMode = mode === 'vn-classic' ? 'vn-classic' : 'workstation';
+  lsSet('vien.uiMode', S.uiMode);
+  document.documentElement.setAttribute('data-ui', S.uiMode);
+  const link = $('#app-stylesheet');
+  if (link) {
+    const targetHref = S.uiMode === 'vn-classic' ? 'themes/vn-classic.css' : 'ui/styles.css';
+    if (link.getAttribute('href') !== targetHref) link.setAttribute('href', targetHref);
+  }
+}
+
 export function applyTheme(t) {
   S.theme = t || 'obsidian';
-  lsSet('kopipe.theme', S.theme);
+  lsSet('vien.theme', S.theme);
   document.documentElement.setAttribute('data-theme', S.theme);
 }
 
 export function applyBgConfig() {
-  const mode = lsGet('kopipe.bgMode') || 'default';
-  const custom = lsGet('kopipe.bgCustom') || '';
-  const dim = lsGet('kopipe.bgDim') || '0.72';
-  const blur = lsGet('kopipe.bgBlur') || '0px';
-  const stageH = lsGet('kopipe.stageH') || '280px';
-  const bgPos = lsGet('kopipe.bgPos') || '22%';
+  const mode = lsGet('vien.bgMode') || 'default';
+  const custom = lsGet('vien.bgCustom') || '';
+  const dim = lsGet('vien.bgDim') || '0.72';
+  const blur = lsGet('vien.bgBlur') || '0px';
+  const stageH = lsGet('vien.stageH') || '280px';
+  const bgPos = lsGet('vien.bgPos') || '22%';
   const rootStyle = document.documentElement.style;
   if (mode === 'none') rootStyle.setProperty('--bg-img', 'none');
   else if (mode === 'custom' && custom) rootStyle.setProperty('--bg-img', `url("${custom}")`);
@@ -155,6 +169,7 @@ export function registerRoutes(map) {
 export function mountNav() {
   const nav = $('#nav');
   nav.hidden = !ctx.proj;
+  document.body.classList.toggle('has-nav', !!ctx.proj);
   nav.replaceChildren();
   if (!ctx.proj) return;
   for (const [id, label] of TABS) {
@@ -177,7 +192,11 @@ export async function render() {
   else await refreshHeader();
   const v = $('#view');
   v.replaceChildren();
-  if (!ctx.proj) return routes.home(v);
+  if (!ctx.proj) {
+    if (S.tab === 'extract' && routes.extract) return routes.extract(v);
+    return routes.home(v);
+  }
+  if (S.tab === 'extract') return routes.extract(v);
   if (S.tab === 'edit') return routes.edit(v);
   if (S.tab === 'batch') return routes.batch(v);
   if (S.tab === 'qc') return routes.qc(v);
@@ -192,7 +211,7 @@ export async function openProject(id) {
   ctx.onEntryMutatedFn = null;
   ctx.proj = id ? await P.ensureMigrated(ctx.store, id) : null;
   if (id && !ctx.proj) return render();
-  lsSet('kopipe.pid', id || '');
+  lsSet('vien.pid', id || '');
   applyScope('');
   S.status = '';
   S.q = '';

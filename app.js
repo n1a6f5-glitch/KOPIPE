@@ -1,9 +1,10 @@
-// KOPIPE – Visual Novel Script Localization System. Vanilla ES Modules, zero bundler.
-// All data lives in IndexedDB (core/db.js) via core/project.js; heavy script parse/repack runs in core/engine-worker.js.
+// VIEN TOOL – Visual Novel Archive & Script Workbench. Vanilla ES Modules, zero bundler.
+// All data lives in IndexedDB (core/db.js) via core/project.js; heavy parse/repack runs in core/engine-worker.js.
 import { createStore } from './core/db.js';
 import { $, lsGet, toast } from './ui/dom.js';
-import { ctx, S, applyBgConfig, registerRoutes, openProject, render } from './ui/state.js';
+import { ctx, S, applyUiMode, applyBgConfig, registerRoutes, openProject, render } from './ui/state.js';
 import { renderHome } from './ui/home.js';
+import { renderExtractor } from './ui/extractor.js';
 import { renderEdit } from './ui/backlog.js';
 import { renderBatch } from './ui/batch.js';
 import { renderQc } from './ui/qc.js';
@@ -12,10 +13,12 @@ import { renderFiles } from './ui/archive.js';
 import { renderSettings } from './ui/config.js';
 
 document.documentElement.setAttribute('data-theme', S.theme);
+applyUiMode(S.uiMode);
 applyBgConfig();
 
 registerRoutes({
   home: renderHome,
+  extract: renderExtractor,
   edit: renderEdit,
   batch: renderBatch,
   qc: renderQc,
@@ -56,7 +59,7 @@ $('#crumb').onclick = () => openProject(null);
         btn.onclick = () => {
           btn.disabled = true;
           btn.textContent = 'RELOADING...';
-          toast('Updating KOPIPE...');
+          toast('Updating VIEN TOOL...');
           try { w.postMessage('SKIP_WAITING'); } catch (e) { /* ignore */ }
           setTimeout(() => { if (!reloading) { reloading = true; location.reload(); } }, 600);
         };
@@ -74,5 +77,5 @@ $('#crumb').onclick = () => openProject(null);
     }).catch(() => {});
   }
 
-  await openProject(lsGet('kopipe.pid') || null);
+  await openProject(lsGet('vien.pid') || null);
 })();

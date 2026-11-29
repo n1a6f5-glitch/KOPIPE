@@ -17,7 +17,14 @@ export const h = (tag, props = {}, ...kids) => {
   return el;
 };
 
-export const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+export const lsGet = k => {
+  try {
+    const v = localStorage.getItem(k);
+    if (v !== null) return v;
+    if (k.startsWith('vien.')) return localStorage.getItem('kopipe.' + k.slice(5));
+    return null;
+  } catch (e) { return null; }
+};
 export const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
 
 let toastT;

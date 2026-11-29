@@ -101,7 +101,7 @@ function roundTrip(label, raw, wrap) {
   }
   assert.equal(summarizeLog(logPlain), 'ok');
   const txt = formatLog(logPlain);
-  assert.match(txt, /KOPIPE v1\.0\.0/);
+  assert.match(txt, /VIEN TOOL v2\.0\.0/);
   assert.match(txt, /shape-a/);
 
   const tr = { 0: ['Taro', 'Halo "dunia"'], 1: ['Narasi', 'Narasi baris dua'], 2: ['Hanako', 'Selamat pagi'] };

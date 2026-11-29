@@ -2,7 +2,7 @@
 import * as P from '../core/project.js';
 import { importProject } from '../core/backup.js';
 import { h, toast, toastError, withBusy, createProgressBox } from './dom.js';
-import { ctx, openProject, render } from './state.js';
+import { ctx, S, openProject, render } from './state.js';
 import { confirmModal } from './modal.js';
 
 export async function renderHome(v) {
@@ -23,7 +23,7 @@ export async function renderHome(v) {
 
   const rin = h('input', {
     type: 'file',
-    accept: '.gz,.json,.kopipe',
+    accept: '.gz,.json,.vien,.kopipe',
     hidden: true,
     onchange: async () => {
       const f = rin.files[0]; rin.value = ''; if (!f) return;
@@ -46,7 +46,8 @@ export async function renderHome(v) {
       h('div', { class: 'panel-head' }, h('b', {}, 'SYSTEM // PROJECT DATA SELECT')),
       h('div', { class: 'row', style: 'margin-bottom:6px' }, name, createBtn),
       h('div', { class: 'row', style: 'margin-bottom:0' },
-        h('label', { class: 'dim', style: 'cursor:pointer;text-decoration:underline' }, rin, 'Load Backup File (.kopipe.gz / .json)...'),
+        h('button', { class: 'sm', onclick: () => { S.tab = 'extract'; render(); } }, 'Open Game Archive (.pfs / .xp3)...'),
+        h('label', { class: 'dim', style: 'cursor:pointer;text-decoration:underline' }, rin, 'Load Backup File (.vien.gz / .kopipe.gz / .json)...'),
         ctx.installEvt ? h('button', { class: 'sm', onclick: async () => { ctx.installEvt.prompt(); ctx.installEvt = null; render(); } }, 'Install App') : null
       )
     ),

@@ -347,7 +347,7 @@ export async function renderFiles(v) {
           firstProb ? h('button', { class: 'sm', onclick: () => openLogModal({ name: firstProb.name, path: firstProb.path, kind: firstProb.kind || 'scn', entryCount: firstProb.entryCount, importLog: firstProb.log }) }, 'View First Flagged Log') : null,
           h('button', { class: 'sm pri', onclick: () => {
             const txt = P.formatFolderSummary(sm, ctx.proj.name);
-            download((ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'kopipe') + '_folder_summary.txt', new TextEncoder().encode(txt), 'text/plain;charset=utf-8');
+            download((ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'vien_tool') + '_folder_summary.txt', new TextEncoder().encode(txt), 'text/plain;charset=utf-8');
           } }, 'Download Summary (.txt)'),
           h('button', { class: 'sm', onclick: () => { S.lastSummary = null; render(); } }, 'Close')
         )
@@ -522,7 +522,7 @@ export async function renderFiles(v) {
   };
 
   dlZipBtn.onclick = () => withBusy(dlZipBtn, 'Repacking...', async () => {
-    await exportFilesAsZip(getExportTargets(), (ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'kopipe') + '_repack.zip', progHolder);
+    await exportFilesAsZip(getExportTargets(), (ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'vien_tool') + '_repack.zip', progHolder);
     files = await P.listFiles(ctx.store, ctx.proj.id);
     renderFileTree();
   }, { disableAll: [writeDirBtn, reparseBtn, deleteAllBtn] });
@@ -535,7 +535,7 @@ export async function renderFiles(v) {
     try {
       const t = await P.exportTranslations(ctx.store, ctx.proj.id);
       if (!t) return toast('No translations yet');
-      download((ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'kopipe') + '_translations.txt', new TextEncoder().encode(t), 'text/plain');
+      download((ctx.proj.name.replace(/[^\w.-]+/g, '_') || 'vien_tool') + '_translations.txt', new TextEncoder().encode(t), 'text/plain');
       toast('Translations exported (.txt)');
     } catch (err) {
       toastError('Export translations failed: ' + err.message);

@@ -1,7 +1,7 @@
 {
-  "name": "KOPIPE",
-  "short_name": "KOPIPE",
-  "description": "Visual Novel script localization & copy-paste batch translation system.",
+  "name": "VIEN TOOL",
+  "short_name": "VIEN TOOL",
+  "description": "Visual Novel archive unpacker/repacker & script localization workstation.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
